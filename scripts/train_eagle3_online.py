@@ -185,7 +185,7 @@ def parse_args():
         "--max-pixels", type=int, default=802816
     )  # 1024*28*28 for qwen2.5-vl
 
-    parser.add_argument("--build-dataset-num-proc", type=int, default=8)
+    parser.add_argument("--build-dataset-num-proc", type=int, default=32)
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--profile", action="store_true")
     parser.add_argument("--profile-start-step", type=int, default=30)

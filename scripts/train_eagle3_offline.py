@@ -11,6 +11,7 @@ from accelerate.utils import set_seed
 from datasets import load_dataset
 from torch.distributed.fsdp import FullyShardedDataParallel as FSDP
 from torch.distributed.fsdp import MixedPrecision, ShardingStrategy, StateDictType
+from torch.distributed.checkpoint.state_dict import get_state_dict
 from tqdm import tqdm
 from transformers import AutoTokenizer
 
@@ -32,7 +33,7 @@ from specforge.utils import (
     print_with_rank,
     rank_0_priority,
 )
-
+os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Train Eagle3 with offline data")
@@ -63,7 +64,7 @@ def parse_args():
     parser.add_argument("--train-hidden-states-path", type=str, required=True)
     parser.add_argument("--eval-data-path", type=str, default=None)
     parser.add_argument("--eval-hidden-states-path", type=str, default=None)
-    parser.add_argument("--num-epochs", type=int, default=10)
+    parser.add_argument("--num-epochs", type=int, default=20)
     parser.add_argument("--draft-global-batch-size", type=int, default=16)
     parser.add_argument("--draft-micro-batch-size", type=int, default=1)
     parser.add_argument("--learning-rate", type=float, default=1e-4)
@@ -168,7 +169,7 @@ def parse_args():
         help="The MLflow run name. If not set, MLflow will auto-generate one.",
     )
 
-    parser.add_argument("--build-dataset-num-proc", type=int, default=8)
+    parser.add_argument("--build-dataset-num-proc", type=int, default=16)
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--profile", action="store_true")
     parser.add_argument("--profile-start-step", type=int, default=30)
@@ -314,6 +315,19 @@ def main():
     else:
         print_with_rank(f"Using provided total_steps: {args.total_steps}")
 
+    # Validate total_steps
+    if args.total_steps <= 0:
+        raise ValueError(f"total_steps must be positive, got {args.total_steps}")
+    
+    # Validate warmup_ratio
+    if args.warmup_ratio < 0 or args.warmup_ratio >= 1.0:
+        raise ValueError(f"warmup_ratio must be in [0, 1), got {args.warmup_ratio}")
+    
+    # Calculate and validate warmup_steps
+    warmup_steps = int(args.warmup_ratio * args.total_steps)
+    if warmup_steps >= args.total_steps:
+        raise ValueError(f"Calculated warmup_steps ({warmup_steps}) must be less than total_steps ({args.total_steps}). Reduce warmup_ratio.")
+    
     # we load the vocab mapping then
     draft_model.load_vocab_mapping(vocab_mapping_path)
     print_with_rank("Loaded vocab mapping")
@@ -530,7 +544,8 @@ def main():
                 os.makedirs(epoch_output_dir, exist_ok=True)
             dist.barrier()
 
-            with FSDP.state_dict_type(eagle3_model, StateDictType.FULL_STATE_DICT):
+            # with FSDP.state_dict_type(eagle3_model, StateDictType.FULL_STATE_DICT):
+            with get_state_dict(eagle3_model, StateDictType.FULL_STATE_DICT):
                 model_state_dict = eagle3_model.state_dict()
                 state_to_save = {
                     "epoch": epoch,

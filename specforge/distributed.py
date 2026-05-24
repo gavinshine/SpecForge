@@ -1,4 +1,5 @@
 from datetime import timedelta
+import os
 
 import torch
 import torch.distributed as dist
@@ -38,9 +39,28 @@ def init_distributed(timeout: int = 10, tp_size: int = 1):
         timeout(int): Timeout for collective communication in minutes
         tp_size(int): The degree of tensor parallelism
     """
+    local_rank = int(os.environ["LOCAL_RANK"])
+    # Ensure local_rank is valid for available GPUs
+    # Check number of available GPUs
+    num_gpus = torch.cuda.device_count()
+    if num_gpus == 0:
+        raise RuntimeError("No GPUs available for training")
+    
+    if local_rank > num_gpus:
+        raise ValueError(f"Invalid local_rank {local_rank} for {num_gpus} available GPUs. "
+                        f"Please ensure you have at least {local_rank + 1} GPUs available "
+                        f"or reduce the number of processes.")
+    
+    # torch.cuda.set_device(local_rank)
+    
+
+    print(f"Rank (local_rank={local_rank}) is using GPU: {torch.cuda.current_device()}, name: {torch.cuda.get_device_name()}")
+
     dist.init_process_group(backend="nccl", timeout=timedelta(minutes=timeout))
+    
     local_rank = dist.get_rank() % torch.cuda.device_count()
     torch.cuda.set_device(local_rank)
+    
     print_with_rank(f"bind to device {local_rank}")
 
     world_size = dist.get_world_size()

@@ -9,6 +9,7 @@ import torch
 import torch.distributed as dist
 from transformers import AutoConfig, PretrainedConfig
 
+import datetime
 
 @contextmanager
 def rank_0_priority():
@@ -20,6 +21,19 @@ def rank_0_priority():
     else:
         dist.barrier()
         yield
+# @contextmanager
+# def rank_0_priority(timeout: int=1800):  # 30-minute timeout
+#     rank = dist.get_rank()
+#     try:
+#         if rank == 0:
+#             yield
+#             dist.barrier(timeout=timedelta(seconds=timeout))
+#         else:
+#             dist.barrier(timeout=timedelta(seconds=timeout))
+#             yield
+#     except RuntimeError as e:
+#         print_with_rank(f"Barrier failed: {e}")
+#         raise
 
 
 @contextmanager

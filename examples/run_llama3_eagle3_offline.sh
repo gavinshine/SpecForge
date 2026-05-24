@@ -3,35 +3,51 @@ export MODEL_PATH="meta-llama/Llama-3.1-8B-Instruct"
 export DATASET_PATH=~/.cache/huggingface/Llama-3.1-8B-Instruct/dataset/
 export CACHE_DIR=~/.cache/huggingface/Llama-3.1-8B-Instruct/cache/
 export OUTPUT_DIR=~/.cache/huggingface/Llama-3.1-8B-Instruct/outputs/
-export HIDDEN_STATES_DIR=~/.cache/huggingface/Llama-3.1-8B-Instruct/hidden_states/
+# export HIDDEN_STATES_DIR=~/.cache/huggingface/Llama-3.1-8B-Instruct/hidden_states/
+export HIDDEN_STATES_DIR=/mnt/sda/huggingface/Llama-3.1-8B-Instruct/hidden_states/
 export MAX_LENGTH=2048
 export CHAT_TEMPLATE=llama3
+export TORCH_CUDA_ARCH_LIST="8.9"
+export WANDB_API_KEY=
+export HF_ENDPOINT=https://hf-mirror.com
+# export HF_ENDPOINT=https://huggingface.co
+export HF_TOKEN=
 
-hf download $MODEL_PATH
+# export NCCL_SOCKET_IFNAME=lo
+# export NCCL_P2P_DISABLE=1
+# export MASTER_ADDR=127.0.0.1
+# export MASTER_PORT=29500
+
+hf download $MODEL_PATH --repo-type model
 hf download Aeala/ShareGPT_Vicuna_unfiltered --repo-type dataset
+# huggingface-cli download --repo-type dataset --resume-download  Aeala/ShareGPT_Vicuna_unfiltered
+# huggingface-cli download --repo-type model --resume-download meta-llama/Llama-3.1-8B-Instruct
+
+# ./hfd.sh Aeala/ShareGPT_Vicuna_unfiltered --dataset
 
 python scripts/prepare_data.py --dataset sharegpt --output-path $DATASET_PATH --split-eval
 python scripts/build_eagle3_dataset.py \
     --model-path $MODEL_PATH \
-    --data-path $DATASET_PATH \
+    --data-path $DATASET_PATH/sharegpt_train.jsonl \
     --cache-dir $CACHE_DIR \
     --chat-template $CHAT_TEMPLATE \
     --max-length $MAX_LENGTH \
 
-CUDA_VISIBLE_DEVICES=1,2,3,4 torchrun --nproc_per_node=4 \
-    scripts/prepare_hidden_states.py \
-    --data-path $DATASET_PATH/sharegpt_test.jsonl \
-    --model-path $MODEL_PATH \
-    --cache-dir $CACHE_DIR \
-    --output-path $HIDDEN_STATES_DIR/sharegpt_test \
-    --chat-template $CHAT_TEMPLATE \
-    --max-length $MAX_LENGTH \
-    --enable-aux-hidden-states \
-    --tp-size 4 \
-    --batch-size 4 \
-    --mem-frac=0.75
 
-CUDA_VISIBLE_DEVICES=1,2,3,4 torchrun --nproc_per_node=4 \
+# CUDA_VISIBLE_DEVICES=0,1,2,3 torchrun --nproc_per_node=4 \
+#     scripts/prepare_hidden_states.py \
+#     --data-path $DATASET_PATH/sharegpt_test.jsonl \
+#     --model-path $MODEL_PATH \
+#     --cache-dir $CACHE_DIR \
+#     --output-path $HIDDEN_STATES_DIR/sharegpt_test \
+#     --chat-template $CHAT_TEMPLATE \
+#     --max-length $MAX_LENGTH \
+#     --enable-aux-hidden-states \
+#     --tp-size 4 \
+#     --batch-size 4 \
+#     --mem-frac=0.75
+
+CUDA_VISIBLE_DEVICES=0,1,2,3 torchrun --nproc_per_node=4 \
     scripts/prepare_hidden_states.py \
     --data-path $DATASET_PATH/sharegpt_train.jsonl \
     --model-path $MODEL_PATH \
@@ -48,7 +64,7 @@ CUDA_VISIBLE_DEVICES=1,2,3,4 torchrun --nproc_per_node=4 \
 # python scripts/view_data.py --data-path $HIDDEN_STATES_DIR/all_train/rows_0-5000/data_100.ckpt --tokenizer $MODEL_PATH
 
 export NUM_GPUS=4
-CUDA_VISIBLE_DEVICES=1,2,3,4 torchrun \
+CUDA_VISIBLE_DEVICES=0,1,2,3 torchrun \
     --standalone \
     --nproc_per_node $NUM_GPUS \
     scripts/train_eagle3_offline.py \
@@ -71,4 +87,5 @@ CUDA_VISIBLE_DEVICES=1,2,3,4 torchrun \
     --log-steps 1 \
     --report-to wandb \
     --wandb-project llama3-8b-eagle3 \
-    --wandb-name offline-100k-4gpus
+    --wandb-name offline-100k-4gpus \
+    --wandb-key $WANDB_API_KEY \
