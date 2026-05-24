@@ -14,6 +14,7 @@ from typing import Optional
 
 import torch
 import torch.nn as nn
+import torch.distributed as dist
 from datasets import Dataset, load_dataset
 from sglang.bench_one_batch import BenchArgs, load_model
 from sglang.srt.entrypoints.engine import _set_envs_and_config
@@ -328,6 +329,11 @@ def parse_args():
 
 
 def main():
+
+    local_rank = int(os.environ["LOCAL_RANK"])
+
+
+    print(f"Rank (local_rank={local_rank}) is using GPU: {torch.cuda.current_device()}, name: {torch.cuda.get_device_name()}")
     args = parse_args()
 
     # args.dist_timeout is defined in sglang.srt.server_args.ServerArgs and is in seconds.
@@ -337,9 +343,10 @@ def main():
                 f"--dist-timeout must be a positive number of seconds, but got {args.dist_timeout}"
             )
         torch.distributed.init_process_group(
-            backend="nccl", timeout=timedelta(seconds=args.dist_timeout)
+            backend="nccl", timeout=timedelta(seconds=args.dist_timeout),
         )
     else:
+        print("args.dist_timeout is None, using default timeout")
         torch.distributed.init_process_group(backend="nccl")
 
     if args.aux_hidden_states_layers is not None:
@@ -384,4 +391,5 @@ def main():
 
 
 if __name__ == "__main__":
+    os.environ["WORLD_SIZE"] = str(torch.cuda.device_count())
     main()

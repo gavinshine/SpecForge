@@ -7,6 +7,8 @@ from typing import Dict, Tuple
 from datasets import load_dataset
 from tqdm import tqdm
 
+os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"
+
 """
 This script will convert the ultrachat/sharegpt dataset to the following schema in jsonl format:
 {
@@ -179,6 +181,11 @@ def process_and_save_ds(train_ds, test_ds, output_path, proc_fn, dataset_name):
                 continue
             total_skipped_count += skipped_count
             f.write(json.dumps(row) + "\n")
+        try:
+            print(f"Processed {len(train_ds)} samples for {dataset_name} dataset.")
+            print(f"train_ds[0]: {train_ds[0]}")
+        except Exception as e:
+            print(f"Error print data example for {dataset_name} dataset: {e}")
 
     if test_ds is not None:
         test_output_jsonl_path = output_path.joinpath(f"{dataset_name}_test.jsonl")
