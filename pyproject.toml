@@ -1,0 +1,40 @@
+[project]
+name = "specforge"
+version = "0.1.0"
+description = "A framework for training speculative decoding models"
+readme = { file = "README.md", content-type = "text/markdown" }
+requires-python = ">=3.13"
+authors = [
+  { name = "SGLang Team" }
+]
+license = { text = "MIT" }
+dependencies = [
+    "accelerate>=1.10.1",
+    "datasets>=4.1.1",
+    "numpy>=2.3.3",
+    "openai-harmony>=0.0.4",
+    "pre-commit>=4.3.0",
+    "psutil>=7.1.0",
+    "pydantic>=2.11.9",
+    "qwen-vl-utils==0.0.11",
+    "setuptools>=80.9.0",
+    "sglang[all]==0.5.1",
+    "torch==2.8.0",
+    "torchaudio==2.8.0",
+    "torchvision==0.23.0",
+    "tqdm>=4.67.1",
+    "transformers==4.55.2",
+    "wandb>=0.22.1",
+]
+
+[build-system]
+# 指定构建依赖
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project.urls]
+Homepage = "https://github.com/sgl-project/SpecForge"
+Repository = "https://github.com/sgl-project/SpecForge"
+
+[tool.setuptools.packages.find]
+exclude = ["configs", "scripts", "tests"]
